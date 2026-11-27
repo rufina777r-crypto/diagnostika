@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Диагностика стройности</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;600;800&display=swap">
+<style>
+/* Layout: одна узкая колонка-анкета; шаги-карточки, затем экран результата с мерками и меню на 3 дня */
+:root{
+  --bg:#FBF5EC; --surface:#FFFFFF; --ink:#2B1A12; --muted:#7E5A47; --line:#EADCC9;
+  --terra:#B5532A; --terra-ink:#FFF4E6; --gold:#F2B544; --ok:#3F7A4A; --warn:#B5532A;
+  --display:"Unbounded", "Segoe UI", system-ui, sans-serif;
+  --body:"Manrope", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1E1410; --surface:#2A1D17; --ink:#F6E9DA; --muted:#C9A991; --line:#3E2C23;
+  --terra:#D7713F; --terra-ink:#1E1410; --gold:#F2B544; --ok:#7FBF8A; --warn:#E58A5C; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#1E1410; --surface:#2A1D17; --ink:#F6E9DA; --muted:#C9A991; --line:#3E2C23;
+  --terra:#D7713F; --terra-ink:#1E1410; --gold:#F2B544; --ok:#7FBF8A; --warn:#E58A5C; color-scheme:dark }
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-direction:column;gap:10px}
+.brand{font:600 12px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font:800 clamp(26px,6vw,38px)/1.1 var(--display);margin:0;text-wrap:balance}
+h1 em{font-style:normal;color:var(--terra)}
+.lead{margin:0;color:var(--muted);max-width:60ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px}
+h2{font:600 18px/1.25 var(--display);margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;min-width:0}
+input[type=number],input[type=text],select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;box-sizing:border-box}
+input:focus-visible,select:focus-visible,button:focus-visible,.chip:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px;background:var(--bg)}
+.chip input{accent-color:var(--terra);margin:0}
+.chip:has(input:checked){border-color:var(--terra);background:color-mix(in srgb,var(--terra) 12%,var(--surface))}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.btn{font:800 16px/1 var(--body);border:0;border-radius:14px;padding:16px 20px;background:var(--terra);color:var(--terra-ink);cursor:pointer;text-align:center;text-decoration:none;display:block}
+.btn.ghost{background:transparent;color:var(--terra);border:2px solid var(--terra)}
+.err{color:var(--warn);font-weight:600;font-size:14px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;background:var(--bg)}
+.stat b{font:800 28px/1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.pill{align-self:flex-start;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--gold) 30%,transparent)}
+ul.tips{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.day{display:flex;flex-direction:column;gap:6px}
+.day h3{font:600 15px/1.2 var(--display);margin:6px 0 2px;color:var(--terra)}
+.meal{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:15px;border-top:1px dashed var(--line);padding-top:6px}
+.meal i{font-style:normal;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.meal mark{background:color-mix(in srgb,var(--gold) 35%,transparent);color:inherit;border-radius:4px;padding:0 3px}
+.cta{display:flex;flex-direction:column;gap:10px}
+.code{font:800 15px/1 var(--body);letter-spacing:.04em;background:var(--gold);color:#2B1A12;border-radius:8px;padding:3px 8px}
+.fine{font-size:12px;color:var(--muted);margin:0}
+@media (prefers-reduced-motion:no-preference){ #result:not([hidden]){animation:in .35s ease-out} @keyframes in{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}} }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">Руфина · ПП и здоровье · халяль-подход</div>
+    <h1>Диагностика <em>стройности</em></h1>
+    <p class="lead">Ответь на несколько вопросов — и сразу получишь свой индекс массы тела, норму калорий и воды, советы и меню на 3 дня с учётом твоих продуктов. Бесплатно.</p>
+  </header>
+
+  <form id="f" class="wrap" novalidate>
+    <section class="card">
+      <h2>1. О тебе</h2>
+      <div class="grid">
+        <label class="f">Пол<select id="sex"><option value="f" selected>Женский</option><option value="m">Мужской</option></select></label>
+        <label class="f">Возраст, лет<input id="age" type="number" inputmode="numeric" min="14" max="90" value="32"></label>
+        <label class="f">Рост, см<input id="h" type="number" inputmode="numeric" min="120" max="220" value="164"></label>
+        <label class="f">Вес, кг<input id="w" type="number" inputmode="decimal" min="35" max="250" step="0.1" value="72"></label>
+      </div>
+      <label class="f">Движение в обычный день
+        <select id="act">
+          <option value="1.2">Почти всё время сижу</option>
+          <option value="1.375" selected>Хожу пешком, 1–2 тренировки в неделю</option>
+          <option value="1.55">Активно: 3–5 тренировок в неделю</option>
+          <option value="1.725">Очень активно, физическая работа</option>
+        </select></label>
+      <p class="hint">Пример уже заполнен — поменяй на свои цифры.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Что не подходит твоему организму</h2>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="lac">Лактоза</label>
+        <label class="chip"><input type="checkbox" id="glu">Глютен</label>
+        <label class="chip"><input type="checkbox" id="sug">Сахар / сладкое</label>
+      </div>
+      <h2>3. Аллергия на продукты</h2>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="al-nuts">Орехи</label>
+        <label class="chip"><input type="checkbox" id="al-egg">Яйца</label>
+        <label class="chip"><input type="checkbox" id="al-fish">Рыба</label>
+      </div>
+      <label class="f">Другое (необязательно)<input id="al-other" type="text" placeholder="например: цитрусы, мёд"></label>
+    </section>
+
+    <section class="card">
+      <h2>4. Как чувствует себя живот</h2>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="gi-bloat">Вздутие, газы</label>
+        <label class="chip"><input type="checkbox" id="gi-const">Запоры</label>
+        <label class="chip"><input type="checkbox" id="gi-heavy">Тяжесть после еды</label>
+        <label class="chip"><input type="checkbox" id="gi-abx">Недавно пила антибиотики</label>
+      </div>
+      <p class="hint">Отметь всё, что бывает часто. Если ничего — пропусти.</p>
+    </section>
+
+    <p class="err" id="err" hidden></p>
+    <button class="btn" type="submit" id="go">Получить результат и меню</button>
+    <p class="fine">Ответы никуда не отправляются — расчёт происходит прямо на этой странице.</p>
+  </form>
+
+  <section id="result" class="wrap" hidden>
+    <section class="card">
+      <h2>Твой результат</h2>
+      <div class="stats">
+        <div class="stat"><span>Индекс массы тела</span><b id="r-bmi">—</b><span class="pill" id="r-bmi-cat"></span></div>
+        <div class="stat"><span>Калорий в день, чтобы мягко худеть</span><b id="r-kcal">—</b><span id="r-kcal-note"></span></div>
+        <div class="stat"><span>Воды в день</span><b id="r-water">—</b><span>стаканов по 250 мл</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Советы для тебя</h2>
+      <ul class="tips" id="r-tips"></ul>
+    </section>
+
+    <section class="card" id="r-gi" hidden>
+      <h2>Забота о микрофлоре</h2>
+      <p class="lead" id="r-gi-text"></p>
+      <ul class="tips">
+        <li>Курс живого пробиотика <b>Нормофлорин</b> — утром и вечером за 30 минут до еды, по инструкции производителя.</li>
+        <li>Кисломолочное каждый день (если нет непереносимости лактозы), овощи понемногу, вода и прогулка после еды.</li>
+      </ul>
+      <p class="lead">Подберу вид Нормофлорина и схему курса лично — напиши в директ <span class="code">СХЕМА</span>.</p>
+      <p class="fine">БАД. Не является лекарственным средством. Противопоказание — индивидуальная непереносимость компонентов. При сильной боли, температуре, крови или если жалобы держатся неделями — сначала к врачу.</p>
+    </section>
+
+    <section class="card">
+      <h2>Твоё меню «Легко ПП» на 3 дня</h2>
+      <p class="hint" id="r-swaps">Утро начинай со стакана тёплой воды. Жёлтым отмечены замены под твои ответы.</p>
+      <div id="r-menu" class="day"></div>
+    </section>
+
+    <section class="card cta">
+      <h2>Что дальше</h2>
+      <p class="lead">Хочешь меню на целую неделю — со списком покупок и под твои ответы? Напиши в директ <span class="code">НЕДЕЛЯ</span>.</p>
+      <a class="btn" href="https://ig.me/m/ecotykva" target="_blank" rel="noopener">Написать Руфине в Instagram</a>
+      <a class="btn ghost" id="tg" href="https://t.me/+2yMjGrvPI744NDcy" target="_blank" rel="noopener">Вступить в группу поддержки по ПП (Telegram)</a>
+      <p class="hint">Ссылка на группу: <span style="user-select:all">https://t.me/+2yMjGrvPI744NDcy</span></p>
+      <p class="hint">Instagram: @ecotykva · Подписывайся, чтобы не потерять 🤍</p>
+      <p class="fine">Расчёт ориентировочный и не является медицинской рекомендацией. При хронических заболеваниях, беременности, кормлении грудью и ИМТ ниже 18,5 — сначала консультация врача.</p>
+      <button class="btn ghost" type="button" id="again">Пройти заново</button>
+    </section>
+  </section>
+</div>
+
+<script>
+const DAYS=[
+ ["День 1",[["Завтрак","Омлет из 2 яиц с помидорами и зеленью + ломтик цельнозернового хлеба"],["Перекус","Яблоко + горсть орехов (15–20 г)"],["Обед","Запечённая куриная грудка, гречка (3–4 ст. л.), салат из огурцов и капусты"],["Перекус","Стакан кефира 1% или натуральный йогурт"],["Ужин","Запечённая белая рыба (хек, минтай) + тушёные овощи"]]],
+ ["День 2",[["Завтрак","Овсянка на воде с ягодами + варёное яйцо"],["Перекус","Творог 5% с корицей (150 г)"],["Обед","Чечевичный суп + салат из свежих овощей с ложкой масла"],["Перекус","Груша или 2 финика + чай без сахара"],["Ужин","Котлеты из индейки на пару + брокколи или цветная капуста"]]],
+ ["День 3",[["Завтрак","Сырники в духовке (творог, яйцо, 1 ст. л. рисовой муки) + ложка сметаны 10%"],["Перекус","Апельсин + несколько миндалин"],["Обед","Бурый рис с курицей и морковью (как плов, без жира) + салат"],["Перекус","Стакан айрана или кефира"],["Ужин","Салат с тунцом, яйцом и овощами, 1 ч. л. оливкового масла"]]]
+];
+// замены: [условие, шаблон, на что]
+const SWAPS=[
+ ["lac",/Стакан кефира 1% или натуральный йогурт/,"Стакан безлактозного кефира или растительный йогурт без сахара"],
+ ["lac",/Творог 5% с корицей \(150 г\)/,"Безлактозный творог с корицей (150 г) или 2 яйца"],
+ ["lac",/Сырники в духовке \(творог, яйцо, 1 ст\. л\. рисовой муки\) \+ ложка сметаны 10%/,"Сырники из безлактозного творога в духовке + ложка безлактозного йогурта"],
+ ["lac",/Стакан айрана или кефира/,"Стакан безлактозного кефира или травяной чай + горсть ягод"],
+ ["glu",/ломтик цельнозернового хлеба/,"гречневый или рисовый хлебец"],
+ ["glu",/Овсянка на воде с ягодами/,"Гречневые хлопья на воде с ягодами (или овсянка с пометкой «без глютена»)"],
+ ["sug",/Груша или 2 финика \+ чай без сахара/,"Огурец и морковь палочками + чай без сахара"],
+ ["sug",/Апельсин \+ несколько миндалин/,"Горсть ягод + несколько миндалин"],
+ ["al-nuts",/Яблоко \+ горсть орехов \(15–20 г\)/,"Яблоко + 1 ст. л. тыквенных семечек (если подходят) или натуральный йогурт"],
+ ["al-nuts",/\+ несколько миндалин/,"+ огурец палочками"],
+ ["al-nuts",/Горсть ягод \+ огурец палочками/,"Горсть ягод + огурец палочками"],
+ ["al-egg",/Омлет из 2 яиц с помидорами и зеленью/,"Творожная запеканка без яиц или каша с ягодами"],
+ ["al-egg",/\+ варёное яйцо/,"+ 2 ст. л. творога или йогурта"],
+ ["al-egg",/Сырники в духовке \(творог, яйцо,/,"Сырники в духовке (творог, банан вместо яйца,"],
+ ["al-egg",/Сырники из безлактозного творога в духовке/,"Сырники из безлактозного творога с бананом вместо яйца"],
+ ["al-egg",/Салат с тунцом, яйцом и овощами/,"Салат с тунцом, фасолью и овощами"],
+ ["al-fish",/Запечённая белая рыба \(хек, минтай\)/,"Запечённая индейка или курица"],
+ ["al-fish",/Салат с тунцом, (яйцом|фасолью) и овощами/,"Салат с курицей, $1 и овощами"]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function calc(){
+  const sex=$("sex").value, age=+$("age").value, h=+$("h").value, w=+$("w").value, act=+$("act").value;
+  if(!(age>=14&&age<=90&&h>=120&&h<=220&&w>=35&&w<=250)){ $("err").textContent="Проверь возраст (14–90), рост (120–220 см) и вес (35–250 кг)."; $("err").hidden=false; return null }
+  $("err").hidden=true;
+  const bmi=w/((h/100)**2);
+  const bmr=10*w+6.25*h-5*age+(sex==="m"?5:-161);
+  const tdee=bmr*act;
+  const floor=sex==="m"?1500:1200;
+  let kcal=Math.round(tdee*0.85/10)*10; if(kcal<floor) kcal=floor;
+  const water=Math.round((w*30)/250);
+  return {sex,age,h,w,bmi,tdee:Math.round(tdee),kcal,water};
+}
+function bmiCat(b){ if(b<18.5)return"ниже нормы"; if(b<25)return"норма"; if(b<30)return"избыточный вес"; if(b<35)return"ожирение I степени"; if(b<40)return"ожирение II степени"; return"ожирение III степени" }
+
+function tipsFor(r,flags,other){
+  const t=[];
+  if(r.bmi<18.5) t.push("Твой вес ниже нормы — худеть не нужно. Лучше обсудить питание с врачом и добавить белка и полезных жиров.");
+  else if(r.bmi<25) t.push("Вес в норме. Если хочешь подтянуть фигуру — делай ставку на белок, движение и сон, а не на урезание калорий.");
+  else t.push(`Худей мягко: около ${r.kcal} ккал в день — это примерно минус 0,5 кг в неделю без голодовок.`);
+  t.push("Белок в каждом приёме пищи: яйца, творог, курица, рыба, бобовые — он дольше держит сытость.");
+  t.push("Половина тарелки — овощи. Ужин за 3 часа до сна.");
+  t.push(`Пей ${r.water} стаканов воды в день, первый — утром, тёплый.`);
+  if(flags.lac) t.push("Лактоза: выбирай безлактозный кефир и творог, твёрдые сыры обычно переносятся легче.");
+  if(flags.glu) t.push("Глютен: гречка, рис, пшено, киноа и картофель — твои гарниры. Смотри на упаковках пометку «без глютена».");
+  if(flags.sug) t.push("Сахар: сладкое — только после основной еды и понемногу; проверяй состав соусов и йогуртов.");
+  if(other) t.push(`Исключи из меню: ${other}. Если не уверена в переносимости продукта — проверь у аллерголога.`);
+  return t;
+}
+function render(r,flags,other){
+  $("r-bmi").textContent=r.bmi.toFixed(1).replace(".",",");
+  $("r-bmi-cat").textContent=bmiCat(r.bmi);
+  $("r-kcal").textContent=r.kcal.toLocaleString("ru-RU");
+  $("r-kcal-note").textContent=`поддержание веса ≈ ${r.tdee.toLocaleString("ru-RU")} ккал`;
+  $("r-water").textContent=r.water;
+  $("r-tips").innerHTML=tipsFor(r,flags,other).map(s=>`<li>${esc(s)}</li>`).join("");
+  let html="";
+  for(const [day,meals] of DAYS){
+    html+=`<h3>${day}</h3>`;
+    for(const [name,orig] of meals){
+      let text=orig, changed=false;
+      for(const [k,re,to] of SWAPS){ if(flags[k]&&re.test(text)){ text=text.replace(re,to); changed=true } }
+      html+=`<div class="meal"><i>${name}</i><div>${changed?`<mark>${esc(text)}</mark>`:esc(text)}</div></div>`;
+    }
+  }
+  $("r-menu").innerHTML=html;
+  const gi=[["gi-bloat","вздутие"],["gi-const","запоры"],["gi-heavy","тяжесть после еды"],["gi-abx","недавние антибиотики"]].filter(([k])=>flags[k]).map(([,n])=>n);
+  $("r-gi").hidden=!gi.length;
+  if(gi.length) $("r-gi-text").textContent=`Ты отметила: ${gi.join(", ")}. Так часто бывает, когда микрофлоре кишечника не хватает поддержки — особенно после антибиотиков, стресса и еды на бегу.`;
+  $("result").hidden=false;
+  $("result").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const r=calc(); if(!r) return;
+  const flags={}; for(const id of ["lac","glu","sug","al-nuts","al-egg","al-fish","gi-bloat","gi-const","gi-heavy","gi-abx"]) flags[id]=$(id).checked;
+  render(r,flags,$("al-other").value.trim());
+});
+$("again").addEventListener("click",()=>{ $("result").hidden=true; window.scrollTo({top:0}) });
+</script>
+
+</html>
